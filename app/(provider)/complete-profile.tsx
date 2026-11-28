@@ -19,7 +19,6 @@ import { useRouter } from "expo-router";
 import { MaterialIcons, FontAwesome, Feather } from "@expo/vector-icons";
 import {
   useCompleteProfileMutation,
-  useGetPlansQuery,
   useGetservicecategoriesQuery,
 } from "@/redux/api/providersApiSlice";
 import {
@@ -33,7 +32,7 @@ const steps = [
   "Basic Info",
   "Business Details",
   "Location & Pricing",
-  "Subscription",
+  "Review",
 ];
 
 const ProfileCompletion = () => {
@@ -70,7 +69,6 @@ const ProfileCompletion = () => {
       facebook: "",
       twitter: "",
     },
-    subscription_plan: "",
   });
 
   // Modal states
@@ -106,12 +104,6 @@ const ProfileCompletion = () => {
     isLoading: currenciesLoading,
     error: currenciesError,
   } = useGetCurrenciesQuery();
-
-  const {
-    data: plans,
-    isLoading: isPlanLoading,
-    error: planError,
-  } = useGetPlansQuery({});
 
   const [uploadFile, { isLoading: isUploading }] = useUploadFileMutation();
   const [completeProfile, { isLoading: isProfiling }] =
@@ -240,18 +232,13 @@ const ProfileCompletion = () => {
           return false;
         }
         return true;
-      case 3:
-        if (!formData.subscription_plan) {
-          Alert.alert("Required Field", "Please select a subscription plan");
-          return false;
-        }
-        return true;
       default:
         return true;
     }
   };
 
   const onSubmit = async () => {
+    if (isUploading || isProfiling) return;
     const finalData = {
       ...formData,
       profile_image: profileImage,
@@ -262,9 +249,13 @@ const ProfileCompletion = () => {
     };
     try {
       const response = await completeProfile(finalData).unwrap();
+      if (!response?.body?.id) {
+        Alert.alert("Your planner profile couldn’t be published. Please try again.");
+        return;
+      }
       router.push("/profile");
     } catch (error) {
-      Alert.alert(error?.data?.message || "Something happened Truy again");
+      Alert.alert(error?.data?.message || "Your planner profile couldn’t be published. Please try again.");
     }
   };
 
@@ -353,24 +344,6 @@ const ProfileCompletion = () => {
       setCustomSpecialty("");
     }
   };
-
-  // Get plans for the selected country or default to US
-  const getCountryPlans = () => {
-    const countryCode = formData.country_code || "US";
-    return plans?.body?.map((plan) => {
-      const countryPlan =
-        plan.countryPlans.find((cp) => cp.countryCode === countryCode) ||
-        plan.countryPlans.find((cp) => cp.countryCode === "US");
-      return {
-        ...plan,
-        displayPrice: countryPlan
-          ? `${countryPlan.currency} ${countryPlan.price}`
-          : `USD ${plan.price}`,
-      };
-    });
-  };
-
-  const countryPlans = getCountryPlans();
 
   // Modal component
   const SelectModal = ({
@@ -1021,80 +994,24 @@ const ProfileCompletion = () => {
           </View>
         );
 
-      case 3: // Subscription
+      case 3:
         return (
           <View className="space-y-4">
-            <Text className="text-white text-lg font-bold mb-4">
-              Choose a Subscription Plan
+            <Text className="mb-2 text-xl font-bold text-white">
+              Review your planner profile
             </Text>
-
-            {isPlanLoading ? (
-              <ActivityIndicator size="large" />
-            ) : (
-              <View className="space-y-3">
-                {countryPlans?.map((plan) => (
-                  <TouchableOpacity
-                    key={plan.id}
-                    onPress={() =>
-                      handleInputChange("subscription_plan", plan.id)
-                    }
-                    className={`p-4 rounded-lg border-2 ${
-                      formData.subscription_plan === plan.id
-                        ? "border-primary bg-primary/10"
-                        : "border-gray-600 bg-background"
-                    }`}
-                  >
-                    <View className="flex-row justify-between items-center">
-                      <Text
-                        className={`text-lg font-bold ${
-                          formData.subscription_plan === plan.id
-                            ? "text-primary"
-                            : "text-white"
-                        }`}
-                      >
-                        {plan.name}
-                      </Text>
-                      <Text
-                        className={`text-lg ${
-                          formData.subscription_plan === plan.id
-                            ? "text-primary"
-                            : "text-gray-400"
-                        }`}
-                      >
-                        {plan.displayPrice}/{plan.frequency.toLowerCase()}
-                      </Text>
-                    </View>
-                    <Text
-                      className={`mt-2 ${
-                        formData.subscription_plan === plan.id
-                          ? "text-primary"
-                          : "text-gray-400"
-                      }`}
-                    >
-                      {plan.description}
-                    </Text>
-                    {formData.subscription_plan === plan.id && (
-                      <View className="mt-2 flex-row items-center">
-                        <Feather
-                          name="check-circle"
-                          size={16}
-                          color="#9EDD45"
-                        />
-                        <Text className="text-primary ml-2">Selected</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            <Text className="text-gray-400 text-sm mt-4">
-              Your subscription will automatically renew each month. You can
-              cancel anytime.
+            <View className="rounded-lg border border-gray-700 p-4">
+              <Text className="text-lg font-bold text-white">{formData.business_name}</Text>
+              <Text className="mt-2 text-gray-300">{[formData.city, formData.country_code].filter(Boolean).join(", ")}</Text>
+              {!!selectedSpecialties.length && (
+                <Text className="mt-2 text-gray-300">{selectedSpecialties.join(", ")}</Text>
+              )}
+            </View>
+            <Text className="text-sm leading-6 text-gray-300">
+              Creating your profile is free. After you publish, add services and set your availability from your planner workspace.
             </Text>
           </View>
         );
-
       default:
         return null;
     }
@@ -1175,13 +1092,13 @@ const ProfileCompletion = () => {
             <TouchableOpacity
               onPress={onSubmit}
               className="bg-primary py-3 px-6 rounded-lg"
-              disabled={isUploading}
+              disabled={isUploading || isProfiling}
             >
-              {isUploading ? (
+              {isUploading || isProfiling ? (
                 <ActivityIndicator color="white" />
               ) : (
                 <Text className="text-background font-bold">
-                  Complete Profile
+                  Publish profile
                 </Text>
               )}
             </TouchableOpacity>

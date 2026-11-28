@@ -22,6 +22,7 @@ export const providerApiSlice = apiSlice.injectEndpoints({
     getPlans: builder.query({
       query: () => ({
         url: `${PROVIDER_URL}/plans`,
+        params: { available_only: true },
       }),
     }),
     initiateSub: builder.mutation<any, any>({

@@ -342,14 +342,16 @@ const Subscription = () => {
                     You don&apos;t have any active subscriptions yet
                   </Text>
                   <Text className="text-gray-400 text-center mt-2">
-                    Choose a plan to get started
+                    Your planner tools are available for free.
                   </Text>
-                  <TouchableOpacity
-                    className="bg-primary px-6 py-3 rounded-lg mt-4"
-                    onPress={() => setActiveTab("plans")}
-                  >
-                    <Text className="text-white font-bold">View Plans</Text>
-                  </TouchableOpacity>
+                  {countryPlans.length > 0 && (
+                    <TouchableOpacity
+                      className="bg-primary px-6 py-3 rounded-lg mt-4"
+                      onPress={() => setActiveTab("plans")}
+                    >
+                      <Text className="text-white font-bold">View Plans</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ) : (
                 <View className="space-y-4">
@@ -405,8 +407,13 @@ const Subscription = () => {
             // Plans View
             <>
               <Text className="text-white text-2xl font-bold mb-6 text-center">
-                Choose a Subscription Plan
+                {countryPlans.length ? "Optional paid plans" : "Free planner access"}
               </Text>
+              {countryPlans.length === 0 && (
+                <Text className="text-gray-300 text-center mb-6">
+                  Publish your profile, list services, and manage bookings for free.
+                </Text>
+              )}
 
               <View className="space-y-4 mb-6">
                 {countryPlans.map((plan) => {
@@ -486,7 +493,7 @@ const Subscription = () => {
                 })}
               </View>
 
-              {selectedPlan && (
+              {selectedPlan && countryPlans.some((plan) => plan.id === selectedPlan.id) && (
                 <View className="bg-card p-4 rounded-lg mb-6">
                   <Text className="text-white text-lg font-bold mb-4">
                     Select Payment Method
@@ -541,10 +548,6 @@ const Subscription = () => {
                 </View>
               )}
 
-              <Text className="text-gray-400 text-sm text-center mb-6">
-                Your subscription will automatically renew each month. You can
-                cancel anytime.
-              </Text>
             </>
           )}
         </ScrollView>
